@@ -33,7 +33,7 @@ const D=X.y.map((y,i)=>{
 })
 
 const MODES={
-  year:{title:T('Year built','Año'),key:'y',label:years,stops:[['1950–69','#8d76a8'],['1970–79','#5b80bd',1970],['1980–89','#2f9fb0',1980],['1990–99','#58ab6d',1990],['2000–09','#e2ab38',2000],['2010+','#d24a3c',2010]]},
+  year:{title:T('Year built','Año'),key:'y',label:years,stops:[['1950–69','#5b5796'],['1970–79','#8a5a9e',1970],['1980–89','#bd5f8f',1980],['1990–99','#e2756f',1990],['2000–09','#f19d56',2000],['2010+','#f5cd5e',2010]]},
   beach:{title:T('To the beach','A la playa'),key:'d',label:b=>metres(b.sea),stops:[['< 500 m','#0a5f94'],['500 m–1 km','#2b9ac0',500],['1–2 km','#86c5bd',1000],['2–4 km','#d3b27c',2000],['4 km +','#b98a5e',4000]]},
   floors:{title:T('Floors','Plantas'),key:'f',label:b=>b.h||'?',stops:[['1–2','#a9bccb'],['3–5','#6ca6cf',3],['6–9','#4a6dc2',6],['10+','#7d3db3',10]]},
   energy:{title:T('Energy class','Clase energética'),key:'g',label:b=>b.g?b.energy[0]:'–',stops:[[T('No data','Sin datos'),'#b9c6c4'],...Object.entries(GRADE).map(([l,c],i)=>[l,c,i+1])]},
@@ -67,6 +67,22 @@ function pill(fill){
   g.fillStyle=fill;g.beginPath();g.roundRect(1,1,38,38,11);g.fill()
   return g.getImageData(0,0,40,40)
 }
+// From afar single buildings are only noise: hexagons show the typical value of each area, as tall as its average building
+const CELL=230,cellPaint=()=>['step',['get','v'],...MODES[mode].stops.flatMap(s=>s[2]===undefined?[s[1]]:[s[2],s[1]])]
+let celled=''
+function cells(){
+  const key=mode+(goal?pack(goal):'')+items.length+items[0]?.i+items.at(-1)?.i+$('q').value;if(key===celled||!ready)return;celled=key
+  const m=new Map(),[ox,oy]=D[0].at,w=CELL*Math.sqrt(3),KX=111320*Math.cos(oy*Math.PI/180),KY=110996
+  for(const b of items){
+    const x=(b.at[0]-ox)*KX,y=(b.at[1]-oy)*KY;let q=(x-y/Math.sqrt(3))/w,r=y/(CELL*1.5),s=-q-r,Q=Math.round(q),R=Math.round(r),Z=Math.round(s)
+    const a=Math.abs(Q-q),c=Math.abs(R-r),d=Math.abs(Z-s);if(a>c&&a>d)Q=-R-Z;else if(c>d)R=-Q-Z
+    const k=Q+','+R;if(!m.has(k))m.set(k,[Q,R,[],0]);const e=m.get(k),v=value(b);if(mode!=='energy'||v)e[2].push(v);e[3]+=b.h||1;e[4]=(e[4]||0)+1
+  }
+  map.getSource('cells').setData(fc([...m.values()].map(([Q,R,l,h,n])=>{
+    const x=w*(Q+R/2),y=CELL*1.5*R;l.sort((a,b)=>a-b)
+    return feat('Polygon',[Array.from({length:7},(_,i)=>{const t=Math.PI/3*i+Math.PI/6;return [ox+(x+Math.cos(t)*CELL*.93)/KX,oy+(y+Math.sin(t)*CELL*.93)/KY]})],{v:mode==='match'?l.at(-1):l[l.length>>1]??0,h:30+h/n*26})
+  })))
+}
 const LANE=['match',['get','c'],0,20,1,14,2,10,7],TILES=['sea','ground','road','edge','old','blocks']
 const LAYERS=[
   ['sea','fill','sea',p=>({'fill-color':p.sea})],
@@ -77,8 +93,9 @@ const LAYERS=[
   ['edge','line','edge',p=>({'line-color':p.edge,'line-width':1.4,'line-opacity':.45,'line-dasharray':[4,3]})],
   ['ring','fill','ring',p=>({'fill-color':p.me,'fill-opacity':.13})],
   ['ringline','line','ring',p=>({'line-color':p.me,'line-width':1.6,'line-opacity':.7})],
-  ['old','fill-extrusion','old',p=>({'fill-extrusion-color':p.old,'fill-extrusion-height':['get','h'],'fill-extrusion-opacity':1}),{}],
-  ['blocks','fill-extrusion','blocks',()=>({'fill-extrusion-color':paint(),'fill-extrusion-height':['case',['boolean',['feature-state','off'],false],1,['get','h']],'fill-extrusion-opacity':1})],
+  ['old','fill-extrusion','old',p=>({'fill-extrusion-color':p.old,'fill-extrusion-height':['get','h'],'fill-extrusion-opacity':['interpolate',['linear'],['zoom'],12.55,0,12.7,1]}),{minzoom:12.55}],
+  ['blocks','fill-extrusion','blocks',()=>({'fill-extrusion-color':paint(),'fill-extrusion-height':['case',['boolean',['feature-state','off'],false],1,['get','h']],'fill-extrusion-opacity':['interpolate',['linear'],['zoom'],12.55,0,12.7,1]}),{minzoom:12.55}],
+  ['cells','fill-extrusion','cells',()=>({'fill-extrusion-color':cellPaint(),'fill-extrusion-height':['get','h'],'fill-extrusion-opacity':['interpolate',['linear'],['zoom'],12.55,1,12.7,0]}),{maxzoom:12.7}],
   ['street','symbol','road',p=>({'text-color':p.quiet,'text-halo-color':p.halo,'text-halo-width':1.4}),{minzoom:14.6,filter:['all',['has','n'],['<',['get','c'],['step',['zoom'],3,15.7,4]]],layout:{'symbol-placement':'line','text-field':['get','n'],'text-font':['Atlas Medium'],'text-size':['interpolate',['linear'],['zoom'],14.6,10.5,18,14],'symbol-spacing':420,'text-max-angle':30,'text-pitch-alignment':'viewport'}}],
   ['hoods','symbol','hoods',p=>({'text-color':p.ink,'text-halo-color':p.halo,'text-halo-width':2}),{maxzoom:14.8,filter:['any',['==',['get','k'],1],['>',['zoom'],12.6]],layout:{'text-field':['get','t'],'text-font':['Atlas Bold'],'text-size':['interpolate',['linear'],['zoom'],11,11,14,14.5],'text-max-width':7,'symbol-sort-key':['get','n'],'text-padding':6}}],
   ['place','symbol','places',p=>({'text-color':p.water,'text-halo-color':p.halo,'text-halo-width':['match',['get','k'],'sea',0,1.4]}),{layout:{'text-field':['get','t'],'text-font':['Atlas Medium'],'text-size':['interpolate',['linear'],['zoom'],13,12,16,17],'text-max-width':7,'text-letter-spacing':.04}}],
@@ -120,12 +137,14 @@ function start(){
     src('hoods',fc(middle))
     src('places',fc(PLACE.labels.map(([x,y,t,k])=>feat('Point',[x,y],{t,k}))))
     src('tram',fc((spots[rail]||[]).map(([t,...p])=>feat('Point',p,{t}))))
-    src('labels',fc([]));src('saved',starred());src('ring',fc([]))
+    src('labels',fc([]));src('saved',starred());src('ring',fc([]));src('cells',fc([]))
     map.addImage('pill',pill(P().pill),{pixelRatio:2,sdf:false,stretchX:[[15,25]],stretchY:[[15,25]],content:[8,6,32,34]})
     for(const [id,type,source,paint,o] of LAYERS)map.addLayer({id,type,source:TILES.includes(source)?'city':source,...(TILES.includes(source)?{'source-layer':source}:{}),paint:paint(P()),...o})
+    map.setSky({'sky-color':P().sea,'horizon-color':P().land,'fog-color':P().land,'fog-ground-blend':.55,'horizon-fog-blend':.7,'sky-horizon-blend':.6})
     ready=true;show()
     const ref=preset.get('ref'),b=byId.get(ref),part=items.length&&items.length<D.length
-    if(b||part){fit(home,{duration:0,pitch:0});if(b)pick(b);else frame(goal?items.slice(0,20):items,!!goal)}
+    if(intro())raise()
+    else if(b||part){fit(home,{duration:0,pitch:0});if(b)pick(b);else frame(goal?items.slice(0,20):items,!!goal)}
     else if(matchMedia('(prefers-reduced-motion:reduce)').matches)fit(home,{duration:0})
     else{map.jumpTo({center:PLACE.fly,zoom:14.4,pitch:62,bearing:-38});setTimeout(()=>{if(!sel&&!touched)fit(home,{duration:2600})},350)}
     $('map').classList.add('on')
@@ -138,12 +157,16 @@ function start(){
   for(const e of ['mouseup','touchend','touchcancel'])addEventListener(e,()=>{if(here.hold===Infinity)here.hold=performance.now()+300})
   map.on('wheel',()=>{here.hold=performance.now()+500});map.on('idle',()=>{if(here.at&&!here.shapes.length){outline();aim();tellHere()}})
   const hit=e=>{const r=8,p=e.point;for(const area of [p,[[p.x-r,p.y-r],[p.x+r,p.y+r]]]){const f=map.queryRenderedFeatures(area,{layers:['labels','names','blocks']}).find(f=>D[f.properties.i??f.id].on);if(f)return D[f.properties.i??f.id]}}
-  map.on('click',e=>{if(!ready)return;const w=map.queryRenderedFeatures(e.point,{layers:['hoods']})[0];if(w&&!sel){$('hood').value=HOODS[w.properties.w];update();fit(around(items));return}
+  map.on('zoomend',scale)
+  map.on('click',e=>{if(!ready)return;if(intro())return enter()
+    const c=map.getZoom()<12.65&&map.queryRenderedFeatures(e.point,{layers:['cells']})[0];if(c&&!sel)return map.easeTo({center:e.lngLat,zoom:14.3,pitch:tilt(),offset:shift(),duration:1100})
+    const w=map.queryRenderedFeatures(e.point,{layers:['hoods']})[0];if(w&&!sel){$('hood').value=HOODS[w.properties.w];update();fit(around(items));return}
     const b=hit(e);if(b){pick(b);reveal(b)}else if(sel&&small())pick(null)})
   if(matchMedia('(hover:hover)').matches)map.on('mousemove',e=>{if(ready&&!map.isMoving())map.getCanvas().style.cursor=hit(e)?'pointer':''})
 }
 const extras=b=>[[b.pools,T('Pool','Piscina')],[b.tennis,T('Tennis','Tenis')],[b.padel,T('Padel','Pádel')]].filter(x=>x[0]).map(([n,t])=>t+(n>1?' ×'+n:''))
 // After a filter the map stays where it is if a result is in view. Otherwise it goes to the area with most results, never so far out that buildings disappear
+const scale=()=>{const e=$('far');if(e)e.hidden=!map||map.getZoom()>=12.65}
 const inView=b=>{const p=map.project(b.at);return p.x>0&&p.x<$('map').clientWidth-(small()?60:0)&&p.y>(small()?112:0)&&p.y<$('map').clientHeight-sheetHeight()}
 const results=()=>items
 function frame(items=results(),force=false){
@@ -165,6 +188,7 @@ const HOODS=X.hoods.map(h=>norm(h).replace(/ /g,'-')||'rural')
 let labelled=''
 function show(){
   if(!ready)return
+  cells()
   const close=new Set(here.near)
   for(const b of D){const off=!b.on,s=b===sel,n=close.has(b);if((b.wasOff||false)!==off||(b.wasSel||false)!==s||(b.wasNear||false)!==n||goal&&b.wasM!==b.m){map.setFeatureState({source:'city',sourceLayer:'blocks',id:b.i},{off,sel:s,near:n,m:b.m??0});b.wasM=b.m;b.wasOff=off;b.wasSel=s;b.wasNear=n}}
   const few=sel||here.at||items.length<=14,now=mode+(here.at?'@'+here.near.map(b=>b.i)+(sel?.id||'')+'>'+here.front?.b?.i:sel?sel.id:(goal?pack(goal):'')+items.length+'/'+(items[0]?.i)+'/'+(items.at(-1)?.i)+$('q').value)
@@ -293,9 +317,9 @@ function reveal(b){if(small()||!b.on)return;const at=items.indexOf(b);if(at>=lis
 new IntersectionObserver(e=>{if(e[0].isIntersecting&&listed<items.length)grow()},{root:$('rows'),rootMargin:'900px'}).observe($('more'))
 function recolor(){
   for(const b of D)if(b.row)tint(b)
-  $('legend').innerHTML=MODES[mode].stops.map(s=>'<span style="--c:'+s[1]+'">'+s[0]+'</span>').join('')+'<span class="other" style="--c:var(--other)">'+T('Before 1950','Antes de 1950')+'</span>'
+  $('legend').innerHTML=MODES[mode].stops.map(s=>'<span style="--c:'+s[1]+'">'+s[0]+'</span>').join('')+'<span class="other" style="--c:var(--other)">'+T('Before 1950','Antes de 1950')+'</span><em id="far">'+T('Zoom in to see each building','Acércate para ver cada edificio')+'</em>';scale()
   document.querySelectorAll('#color button').forEach(x=>x.setAttribute('aria-pressed',x.value===mode))
-  if(ready){map.setPaintProperty('blocks','fill-extrusion-color',paint());}
+  if(ready){map.setPaintProperty('blocks','fill-extrusion-color',paint());map.setPaintProperty('cells','fill-extrusion-color',cellPaint())}
 }
 const ANY=5000,more=$('more')
 const count=n=>ES&&n<10000?String(n):String(n).replace(/\B(?=(\d{3})+$)/g,ES?'.':',')
@@ -308,8 +332,8 @@ function update(){
   const need=terms.map(t=>/^\d/.test(t)?' '+t+' ':' '+t),k=$('kind').selectedIndex,from=+$('year').value,w=HOODS.indexOf($('hood').value)
   for(const b of D)b.on=(!goal||b.m>=0)&&(k===0||(k===1?b.n>1:k===2?b.n===1:!b.n))&&b.y>=from&&(w<0||b.hoodAt===w)&&(reach>=ANY||b.sea<=reach)&&(!hi||b.h>=lo&&b.h<=hi)&&(!extra||b[extra]>0)
     &&(!need.length||b.words.some(x=>need.every(t=>x.includes(t)))||code.length>6&&b.id.toLowerCase().startsWith(code))
-  items=D.filter(b=>b.on).sort([byName,(a,b)=>a.sea-b.sea,(a,b)=>b.y-a.y,(a,b)=>a.y-b.y,(a,b)=>b.h-a.h,(a,b)=>(a.g||9)-(b.g||9),(a,b)=>b.m-a.m||b.y-a.y||a.sea-b.sea][$('sort').selectedIndex])
-  $('total').textContent=count(items.length)+(items.length===1?T(' record',' registro'):T(' records',' registros'))
+  items=D.filter(b=>b.on).sort([(a,b)=>b.h-a.h||b.n-a.n,(a,b)=>b.y-a.y,(a,b)=>a.sea-b.sea,(a,b)=>a.y-b.y,byName,(a,b)=>(a.g||9)-(b.g||9),(a,b)=>b.m-a.m||b.y-a.y||a.sea-b.sea][$('sort').selectedIndex])
+  $('total').textContent=count(items.length)+(items.length===1?T(' building',' edificio'):T(' buildings',' edificios'))
   const used=['hood','year','kind','floors','extra'].filter(id=>$(id).selectedIndex>0).length+(reach<ANY?1:0)
   $('filter').dataset.n=used||'';$('apply').textContent=T('Show ','Ver ')+$('total').textContent
   const none=document.createElement('p');none.className='none';none.textContent=T('No matches. Widen the filters or reset them.','Sin resultados. Amplía los filtros o bórralos.')
@@ -454,6 +478,42 @@ $('locate').onclick=()=>{
   tally('my-location');follow(true);level(0);say(T('Finding your location…','Buscando tu ubicación…'))
 }
 $('here').onclick=()=>{if(here.best)pick(here.best);else if(here.watch===null)say('')}
+// Opening on the front page: the city is built decade by decade, from 1950 to today, while the visitor chooses where to look
+const intro=()=>document.documentElement.classList.contains('opening')
+let rising=0
+if(location.hash==='#map')history.replaceState(null,'',location.pathname+location.search)
+const QUIET=['edge','street','tram','tramname','names','labels']
+function raise(){
+  const still=matchMedia('(prefers-reduced-motion:reduce)').matches,card=$('intro').getBoundingClientRect(),view=$('map').getBoundingClientRect()
+  const offset=small()?[0,-card.height/2+95]:[Math.max(0,card.right-view.left)/2,190]
+  map.jumpTo({center:PLACE.fly,zoom:small()?14.5:15.1,pitch:60,bearing:-38});map.panBy(offset.map(v=>-v),{duration:0})
+  QUIET.forEach(id=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility','none'))
+  if(small())$('grow').style.bottom=card.height+10+'px'
+  if(still)return
+  const stops=MODES.year.stops,ids=stops.map((s,i)=>'rise'+i)
+  stops.forEach(([,color,from=0],i)=>map.addLayer({id:ids[i],type:'fill-extrusion',source:'city','source-layer':'blocks',filter:['all',['>=',['get','y'],from],['<',['get','y'],stops[i+1]?.[2]??9999]],paint:{'fill-extrusion-color':color,'fill-extrusion-height':['get','h'],'fill-extrusion-opacity':0,'fill-extrusion-opacity-transition':{duration:900}}},'street'))
+  map.setLayoutProperty('blocks','visibility','none')
+  const end=()=>{cancelAnimationFrame(rising);rising=0;if(map.getLayer('blocks'))map.setLayoutProperty('blocks','visibility','visible');setTimeout(()=>ids.forEach(id=>map.getLayer(id)&&map.removeLayer(id)),60);$('grow').classList.remove('on')}
+  raise.end=end
+  const go=()=>{
+    if(!intro())return end()
+    const t0=performance.now(),LONG=7000,NOW=new Date().getFullYear();let done=-1;$('grow').classList.add('on')
+    map.easeTo({bearing:12,duration:48000,easing:t=>t})
+    const tick=now=>{const t=Math.min(1,(now-t0)/LONG),y=Math.round(1950+t*(NOW-1950));$('grow').textContent=y
+      while(done<stops.length-1&&y>=(stops[done+1][2]??1950)){done++;map.setPaintProperty(ids[done],'fill-extrusion-opacity',1)}
+      if(t<1)rising=requestAnimationFrame(tick);else setTimeout(()=>{if(rising)end()},1500)}
+    rising=requestAnimationFrame(tick)
+  }
+  Promise.race([new Promise(r=>map.once('idle',r)),new Promise(r=>setTimeout(r,4000))]).then(go)
+}
+function enter(){
+  if(!intro())return
+  raise.end?.();$('intro').classList.add('leaving');setTimeout(()=>{document.documentElement.classList.remove('opening');level(1)},small()?320:0)
+  if(ready){QUIET.forEach(id=>map.getLayer(id)&&map.setLayoutProperty(id,'visibility','visible'));map.stop();fit(home,{duration:2600})}
+}
+$('intro').onclick=e=>{const a=e.target.closest('[data-city]');if(!a)return;tally('city-'+a.dataset.city);if(a.dataset.here!==undefined){e.preventDefault();enter()}}
+$('introfind').onclick=()=>{enter();$('find').click()}
+addEventListener('keydown',e=>{if(e.key==='Escape')enter()})
 $('city').onclick=()=>$('cities').showModal()
 $('cities').onclick=e=>{if(e.target===$('cities')||e.target.closest('[data-here],#citiesclose')){e.preventDefault();$('cities').close()}}
 
