@@ -2,7 +2,7 @@
 
 Interactive 3D map of the buildings of Alicante, Benidorm and Elche built since 1950: year, floors, homes, energy class, area rents and incomes, distance to the beach.
 
-https://cromaniuc.github.io/alicante-map/
+https://mapa.miracostablanca.es/
 
 ## Files
 
