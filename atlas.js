@@ -261,7 +261,7 @@ function pick(b,move=true){
     +fact(ICON.energy,b.g?'<i class="grade" style="background:'+GRADE[b.energy[0]]+'">'+b.energy[0]+'</i>':'–',T('energy','energía'))+'</ul>'
     +'<p class="tags">'+[homes(b),...extras(b)].map(x=>'<span>'+x+'</span>').join('')+'</p>'
     +'<div class="acts"><button id="save" aria-pressed="'+saved.includes(b.id)+'">'+saveLabel(b)+'</button><button id="share">'+T('Copy link','Copiar enlace')+'</button><a target="_blank" rel="noopener" href="'+gps(b)+'">Google Maps</a></div>'
-    +(b.n?fold('ask',T('What to ask here','Qué preguntar aquí'),askList(b)):'')+(report(b)?fold('report',T('Building report (IEEV.CV)','Informe del edificio (IEEV.CV)')+(b.report?.[1]===1?'<mark>'+T('urgent repairs','obras urgentes')+'</mark>':''),report(b)):'')
+    +(b.n?fold('ask',T('What to ask here','Qué preguntar aquí'),askList(b)):'')+(report(b)?fold('report',T('Building report (IEEV.CV)','Informe del edificio (IEEV.CV)')+(b.report?.[1]===1?'<mark>'+T('urgent repairs','obras urgentes')+'</mark>':''),report(b)):'')+(b.n?strip():'')
     +fold('near',T('Nearby','Cerca'),'<ul>'+(b.beach?'<li><span>'+T('Beach','Playa')+'<small>'+b.beach+'</small></span><strong>'+metres(b.sea)+'</strong></li>':'')+line(rail,RAIL)+line('bus',T('Bus','Autobús'))+line('supermarket',T('Supermarket','Supermercado'))+line('pharmacy',T('Pharmacy','Farmacia'))+line('school',T('School','Colegio'))+'</ul><p>'+T('Straight-line distances.','Distancias en línea recta.')+'</p>')
     +fold('energy',T('Energy class','Clase energética'),b.g?'<ul><li><span>'+(b.energy[2]>1?T('Most common class','Clase más común'):T('Class','Clase'))+'<small>'+share(b)+'</small></span><i class="grade" style="background:'+GRADE[b.energy[0]]+'">'+b.energy[0]+'</i></li></ul><p>'+T('A home in the building can have a different class. Ask for its certificate.','Una vivienda del edificio puede tener otra clase. Pide su certificado.')+'</p>':'<p>'+T('No certificate found for this building.','No hay certificado registrado para este edificio.')+'</p>')
     +fold('zone',T('Rent and income in the area','Alquiler y renta de la zona'),'<ul>'
@@ -269,7 +269,7 @@ function pick(b,move=true){
     +(b.income?'<li><span>'+T('Net income per person a year','Renta neta por persona al año')+'<small>'+PLACE.name+': '+euro(city.income)+'</small></span><strong>'+euro(b.income)+'</strong></li>':'')
     +'</ul><p>'+T('Census area, '+X.year+(b.rent?', '+b.rent[3]+' rented flats':'')+'. Rents come from existing contracts in tax returns. Asking prices today are usually higher.','Sección censal, '+X.year+(b.rent?', '+b.rent[3]+' pisos alquilados':'')+'. Alquileres de contratos vigentes declarados a Hacienda. Los anuncios actuales suelen pedir más.')+'</p>')
     +'<p class="ref"><a target="_blank" rel="noopener" href="'+cat(b)+'">Catastro '+b.id+'</a><a target="_blank" rel="noopener" href="'+tell(b)+'">'+T('Add or correct something','Añadir o corregir un dato')+'</a></p></div>'
-  $('info').querySelectorAll('details').forEach(d=>d.ontoggle=()=>{folds[d.dataset.k]=d.open;if(d.open&&small()&&cardSheet.at<2&&d.dataset.fresh!==undefined)cardSheet.go(2)})
+  $('info').querySelectorAll('details').forEach(d=>d.ontoggle=()=>{folds[d.dataset.k]=d.open;if(d.open&&d.dataset.fresh!==undefined&&/ask|report/.test(d.dataset.k))once(d.dataset.k+'-opened');if(d.open&&small()&&cardSheet.at<2&&d.dataset.fresh!==undefined)cardSheet.go(2)})
   setTimeout(()=>$('info').querySelectorAll('details').forEach(d=>d.dataset.fresh=''),60)
   cardSheet.bind($('info').querySelector('.grab'));if(small())cardSheet.go(1,false)
   $('info').querySelector('.body').scrollTop=0
@@ -506,7 +506,7 @@ function read(){const g={k:+$('wk').value,w:{}};for(const el of document.querySe
 function preview(){
   const g=read();$('wgo').disabled=!g;if(!g)return $('wgo').textContent=T('Choose what matters','Elige qué te importa')
   rate(g);const l=D.filter(b=>b.m>=0),top=l.filter(b=>b.m>=80).length;if(goal)rate(goal)
-  $('wgo').textContent=l.length?T('Show ','Ver ')+count(l.length)+(l.length===1?T(' building',' edificio'):T(' buildings',' edificios'))+(top?T(', '+count(top)+' with 80 or more',', '+count(top)+' con 80 o más'):''):T('None fits every must','Ninguno cumple todo lo obligatorio');$('wgo').disabled=!l.length
+  $('wgo').textContent=l.length?T('Show ','Ver ')+count(l.length)+(l.length===1?T(' building',' edificio'):T(' buildings',' edificios'))+(top?T(', '+count(top)+' score 80+',', '+count(top)+' con 80+'):''):T('None fits every must','Ninguno cumple todo lo obligatorio');$('wgo').disabled=!l.length
 }
 function seek(g,move=true){
   goal=g;if(g){rate(g);try{localStorage.setItem(WKEY,pack(g))}catch{}}
@@ -515,7 +515,7 @@ function seek(g,move=true){
   address(sel);recolor();update();if(sel)pick(sel,false)
   if(g&&move){$('rows').scrollTop=0;frame(items.slice(0,20),true)}
 }
-$('find').onclick=()=>{let old=goal;if(!old)try{old=unpack(localStorage.getItem(WKEY))}catch{};form(old);$('woff').hidden=!goal;$('wshare').textContent=T('Copy link','Copiar enlace');$('match').showModal()}
+$('find').onclick=()=>{let old=goal;if(!old)try{old=unpack(localStorage.getItem(WKEY))}catch{};form(old);$('woff').hidden=!goal;$('wshare').textContent=T('Copy link','Copiar enlace');$('match').showModal();once('find-opened')}
 $('wishes').onclick=e=>{const b=e.target.closest('.ws button');if(!b)return;const el=b.closest('.wish');el.dataset.w=b.value;el.querySelectorAll('.ws button').forEach(x=>x.setAttribute('aria-pressed',x===b));preview()}
 $('wishes').onchange=preview
 $('wgo').onclick=()=>{const g=read();if(!g)return;$('match').close();if(sel)pick(null);seek(g);tally('find-my-building')}
@@ -562,6 +562,24 @@ function wireCard(b){
   const c=$('askcopy');if(c)c.onclick=async()=>{const t='Hola, me interesa una vivienda en '+(b.name?b.name+', ':'')+(X.a[b.i]?b.addr[0]+', ':'')+PLACE.name+'. ¿Me puede responder a estas preguntas?\n\n'+questions(b).filter(([k])=>!asked[b.id]?.includes(k)).map(([,,es],i)=>(i+1)+'. '+es).join('\n')
     try{await navigator.clipboard.writeText(t);c.textContent=T('Copied ✓','Copiado ✓')}catch{prompt(T('Copy this text','Copia este texto'),t)}tally('copy-questions')}
 }
+// Price test: nothing is sold and nothing is locked. It counts who opens the offer and what they answer, without an address or a name
+const OKEY='alicante-atlas.offer',OFFER=true;let answered=null,seen=new Set()
+try{answered=localStorage.getItem(OKEY)}catch{}
+const once=name=>{if(!seen.has(name)){seen.add(name);tally(name)}}
+const strip=()=>OFFER?'<button type="button" class="offer"><span>'+T('Free while we test','Gratis durante la prueba')+'</span><b>'+T('Planned: €9.99','Previsto: 9,99 €')+'</b></button>':''
+function offer(){
+  if(!answered)once('offer-opened')
+  const done=!!answered;$('oask').hidden=done;$('othanks').hidden=!done;if(!$('offer').open)$('offer').showModal()
+}
+document.addEventListener('click',e=>{if(e.target.closest('.offer'))offer()})
+$('oclose').onclick=()=>$('offer').close()
+$('offer').onclick=e=>{
+  if(e.target===$('offer')||e.target.closest('#oback'))return $('offer').close()
+  const b=e.target.closest('[data-answer]');if(!b||answered)return
+  answered=b.dataset.answer;try{localStorage.setItem(OKEY,answered)}catch{}
+  once('offer-'+answered);$('oask').hidden=true;$('othanks').hidden=false;$('oback').focus()
+}
+$('wstrip').innerHTML=strip()
 // Links can preset filters, for example ?year=2015&reach=500&floors=8-99&color=beach
 const preset=new URLSearchParams(location.search)
 $('q').value=preset.get('q')||''
